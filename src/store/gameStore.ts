@@ -71,36 +71,37 @@ export const useGameStore = defineStore('game', () => {
       const waveNumber = i + 1
       const waveZombies: WaveConfig['zombies'] = []
       
-      if (mode === 'adventure') {
+      const baseCount = mode === 'puzzle' ? Math.floor((2 + waveNumber + Math.floor(level / 2)) * 1.5) 
+                                   : Math.min(2 + waveNumber + Math.floor(level / 2), 10)
+      
+      waveZombies.push({
+        type: 'normal',
+        count: baseCount,
+        delay: 8000 - Math.min(waveNumber * 500, 3000)
+      })
+      
+      if (waveNumber >= 2 || level >= 2) {
         waveZombies.push({
-          type: 'normal',
-          count: Math.min(2 + waveNumber + Math.floor(level / 2), 10),
-          delay: 8000 - Math.min(waveNumber * 500, 3000)
+          type: 'cone',
+          count: Math.min(Math.floor(waveNumber / 2) + Math.floor(level / 3), 5),
+          delay: 10000
         })
-        
-        if (waveNumber >= 2 || level >= 2) {
-          waveZombies.push({
-            type: 'cone',
-            count: Math.min(Math.floor(waveNumber / 2) + Math.floor(level / 3), 5),
-            delay: 10000
-          })
-        }
-        
-        if (waveNumber >= 3 || level >= 3) {
-          waveZombies.push({
-            type: 'bucket',
-            count: Math.min(Math.floor(waveNumber / 3) + Math.floor(level / 4), 3),
-            delay: 12000
-          })
-        }
-        
-        if (waveNumber === totalWaves && (level % 5 === 0 || level >= 5)) {
-          waveZombies.push({
-            type: 'flag',
-            count: 1,
-            delay: 5000
-          })
-        }
+      }
+      
+      if (waveNumber >= 3 || level >= 3) {
+        waveZombies.push({
+          type: 'bucket',
+          count: Math.min(Math.floor(waveNumber / 3) + Math.floor(level / 4), 3),
+          delay: 12000
+        })
+      }
+      
+      if (waveNumber === totalWaves && (level % 5 === 0 || level >= 5)) {
+        waveZombies.push({
+          type: 'flag',
+          count: 1,
+          delay: 5000
+        })
       }
       
       const isBossWave = level % 5 === 0 && waveNumber === totalWaves

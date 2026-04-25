@@ -31,6 +31,7 @@
             affordable: gameStore.sunCount >= plant.cost
           }"
           @click="selectPlant(plant.id)"
+          @mousedown="startDrag(plant.id, $event)"
         >
           <div class="plant-icon">{{ plant.icon }}</div>
           <div class="plant-info">
@@ -66,6 +67,19 @@
     
     <div class="game-canvas" ref="canvasContainer"></div>
     
+    <div 
+      v-if="isDragging && dragPlant" 
+      class="drag-preview"
+      :style="{ 
+        left: dragPosition.x + 'px', 
+        top: dragPosition.y + 'px',
+        pointerEvents: 'none'
+      }"
+    >
+      <div class="drag-plant-icon">{{ getPlantIcon(dragPlant) }}</div>
+      <div class="drag-plant-name">{{ getPlantName(dragPlant) }}</div>
+    </div>
+    
     <div v-if="gameStore.isPaused" class="pause-overlay">
       <div class="pause-menu">
         <h2>游戏暂停</h2>
@@ -91,6 +105,10 @@ const selectedPlant = ref<PlantType | null>(null)
 const selectedTool = ref<string | null>(null)
 let gameEngine: GameEngine | null = null
 
+const isDragging = ref(false)
+const dragPlant = ref<PlantType | null>(null)
+const dragPosition = ref({ x: 0, y: 0 })
+
 const availablePlants: Array<{ id: PlantType; name: string; icon: string; cost: number; cooldown: number }> = [
   { id: 'sunflower', name: '向日葵', icon: '🌻', cost: 50, cooldown: 7500 },
   { id: 'peashooter', name: '豌豆射手', icon: '🌱', cost: 100, cooldown: 7500 },
@@ -111,6 +129,9 @@ onMounted(() => {
     gameEngine.init()
     gameEngine.start()
   }
+  
+  document.addEventListener('mousemove', handleMouseMove)
+  document.addEventListener('mouseup', handleMouseUp)
 })
 
 onUnmounted(() => {
@@ -118,6 +139,9 @@ onUnmounted(() => {
     gameEngine.stop()
     gameEngine = null
   }
+  
+  document.removeEventListener('mousemove', handleMouseMove)
+  document.removeEventListener('mouseup', handleMouseUp)
 })
 
 watch(() => gameStore.gameOver, (isOver) => {
@@ -127,6 +151,59 @@ watch(() => gameStore.gameOver, (isOver) => {
     }, 1000)
   }
 })
+
+const getPlantIcon = (plantId: PlantType): string => {
+  const plant = availablePlants.find(p => p.id === plantId)
+  return plant?.icon || '🌱'
+}
+
+const getPlantName = (plantId: PlantType): string => {
+  const plant = availablePlants.find(p => p.id === plantId)
+  return plant?.name || ''
+}
+
+const startDrag = (plantId: PlantType, event: MouseEvent) => {
+  const plant = availablePlants.find(p => p.id === plantId)
+  if (!plant) return
+  
+  if (gameStore.sunCount < plant.cost || gameStore.isPlantCooling(plantId)) {
+    return
+  }
+  
+  isDragging.value = true
+  dragPlant.value = plantId
+  dragPosition.value = { x: event.clientX - 40, y: event.clientY - 40 }
+  
+  selectedPlant.value = plantId
+  selectedTool.value = null
+  gameEngine?.selectPlant(plantId)
+  
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+const handleMouseMove = (event: MouseEvent) => {
+  if (isDragging.value) {
+    dragPosition.value = { x: event.clientX - 40, y: event.clientY - 40 }
+  }
+}
+
+const handleMouseUp = (event: MouseEvent) => {
+  if (isDragging.value && dragPlant.value && gameEngine && canvasContainer.value) {
+    const canvasRect = canvasContainer.value.getBoundingClientRect()
+    const canvasX = event.clientX - canvasRect.left
+    const canvasY = event.clientY - canvasRect.top
+    
+    const gridPos = gameEngine.screenToGrid(canvasX, canvasY)
+    
+    if (gridPos) {
+      gameEngine.plantAt(gridPos.row, gridPos.col, dragPlant.value)
+    }
+  }
+  
+  isDragging.value = false
+  dragPlant.value = null
+}
 
 const selectPlant = (plantId: PlantType) => {
   if (gameStore.sunCount >= availablePlants.find(p => p.id === plantId)!.cost && 
@@ -192,20 +269,12 @@ const useSkill = (skillId: SkillType) => {
 }
 
 .game-ui {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 100;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
   padding: 0.5rem;
-  pointer-events: none;
-}
-
-.game-ui > * {
-  pointer-events: auto;
+  flex-shrink: 0;
+  z-index: 10;
 }
 
 .top-bar {
@@ -402,6 +471,32 @@ const useSkill = (skillId: SkillType) => {
   flex: 1;
   width: 100%;
   height: 100%;
+}
+
+.drag-preview {
+  position: fixed;
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(145deg, #2a4a2a, #1a3a1a);
+  border: 2px solid #FFEB3B;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  opacity: 0.9;
+  box-shadow: 0 0 20px rgba(255, 235, 59, 0.6);
+  user-select: none;
+}
+
+.drag-plant-icon {
+  font-size: 1.8rem;
+}
+
+.drag-plant-name {
+  font-size: 0.7rem;
+  color: white;
 }
 
 .pause-overlay {

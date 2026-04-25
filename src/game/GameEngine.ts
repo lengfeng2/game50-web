@@ -20,7 +20,7 @@ const GRID_COLS = 9
 const CELL_WIDTH = 80
 const CELL_HEIGHT = 80
 const GRID_OFFSET_X = 100
-const GRID_OFFSET_Y = 250
+const GRID_OFFSET_Y = 50
 
 class GameEngine {
   private container: HTMLElement
@@ -707,6 +707,56 @@ class GameEngine {
     this.selectedPlant = null
   }
   
+  public screenToGrid(x: number, y: number): { row: number; col: number } | null {
+    const relativeX = x - GRID_OFFSET_X
+    const relativeY = y - GRID_OFFSET_Y
+    
+    if (relativeX < 0 || relativeY < 0 || 
+        relativeX >= GRID_COLS * CELL_WIDTH || 
+        relativeY >= GRID_ROWS * CELL_HEIGHT) {
+      return null
+    }
+    
+    const col = Math.floor(relativeX / CELL_WIDTH)
+    const row = Math.floor(relativeY / CELL_HEIGHT)
+    
+    return { row, col }
+  }
+  
+  public plantAt(row: number, col: number, plantType: PlantType): boolean {
+    if (this.store.isPaused || this.store.gameOver) return false
+    
+    const config = PLANT_CONFIG[plantType]
+    
+    if (this.store.sunCount >= config.cost && 
+        !this.store.isPlantCooling(plantType) &&
+        !this.store.getPlantAt(row, col)) {
+      
+      const plant: Plant = {
+        id: `plant_${Date.now()}_${Math.random()}`,
+        type: plantType,
+        row,
+        col,
+        health: config.health,
+        maxHealth: config.health,
+        lastActionTime: 0
+      }
+      
+      if (this.store.spendSun(config.cost)) {
+        this.store.addPlant(plant)
+        this.store.setPlantCooldown(plantType, config.cooldown)
+        
+        const sprite = new PlantSprite(plant, this.app!.renderer)
+        this.plantSprites.set(plant.id, sprite)
+        this.plantsContainer?.addChild(sprite.container)
+        
+        return true
+      }
+    }
+    
+    return false
+  }
+  
   private handleCellClick(row: number, col: number): void {
     if (this.store.isPaused || this.store.gameOver) return
     
@@ -721,31 +771,7 @@ class GameEngine {
     }
     
     if (this.selectedPlant) {
-      const config = PLANT_CONFIG[this.selectedPlant]
-      
-      if (this.store.sunCount >= config.cost && 
-          !this.store.isPlantCooling(this.selectedPlant) &&
-          !this.store.getPlantAt(row, col)) {
-        
-        const plant: Plant = {
-          id: `plant_${Date.now()}_${Math.random()}`,
-          type: this.selectedPlant,
-          row,
-          col,
-          health: config.health,
-          maxHealth: config.health,
-          lastActionTime: 0
-        }
-        
-        if (this.store.spendSun(config.cost)) {
-          this.store.addPlant(plant)
-          this.store.setPlantCooldown(this.selectedPlant, config.cooldown)
-          
-          const sprite = new PlantSprite(plant, this.app!.renderer)
-          this.plantSprites.set(plant.id, sprite)
-          this.plantsContainer?.addChild(sprite.container)
-        }
-      }
+      this.plantAt(row, col, this.selectedPlant)
     }
   }
   
