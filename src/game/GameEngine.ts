@@ -20,7 +20,7 @@ const GRID_COLS = 9
 const CELL_WIDTH = 80
 const CELL_HEIGHT = 80
 const GRID_OFFSET_X = 100
-const GRID_OFFSET_Y = 150
+const GRID_OFFSET_Y = 250
 
 class GameEngine {
   private container: HTMLElement
@@ -339,6 +339,7 @@ class GameEngine {
       health: config.health,
       maxHealth: config.health,
       speed: config.speed,
+      baseSpeed: config.speed,
       isEating: false,
       targetPlant: null
     }
@@ -352,12 +353,19 @@ class GameEngine {
   
   private updateZombies(deltaTime: number): void {
     const zombiesToRemove: string[] = []
+    const currentTime = performance.now()
     
     this.zombieSprites.forEach((sprite, id) => {
       const zombie = this.store.zombies.find((z: Zombie) => z.id === id)
       if (!zombie) {
         zombiesToRemove.push(id)
         return
+      }
+      
+      if (zombie.isSlowed && zombie.slowEndTime && currentTime >= zombie.slowEndTime) {
+        zombie.speed = zombie.baseSpeed
+        zombie.isSlowed = false
+        zombie.slowEndTime = undefined
       }
       
       const plantInFront = this.findPlantInFront(zombie)
@@ -438,8 +446,12 @@ class GameEngine {
         case 'snowpea':
           this.handleShooter(plant, plant.type === 'snowpea')
           break
+        case 'wallnut':
+          break
         case 'cherrybomb':
-          this.handleCherryBomb(plant)
+          if (!plant.isExploding) {
+            this.handleCherryBomb(plant)
+          }
           break
         case 'chomper':
           this.handleChomper(plant)
@@ -532,6 +544,8 @@ class GameEngine {
   }
   
   private handleCherryBomb(plant: Plant): void {
+    plant.isExploding = true
+    
     const config = PLANT_CONFIG.cherrybomb
     const damage = config.damage || 1800
     
@@ -627,6 +641,8 @@ class GameEngine {
   
   private checkCollisions(): void {
     const projectilesToRemove: string[] = []
+    const currentTime = performance.now()
+    const slowDuration = 3000
     
     this.store.projectiles.forEach((projectile: Projectile) => {
       const hitZombie = this.store.zombies.find((zombie: Zombie) => {
@@ -643,10 +659,9 @@ class GameEngine {
         projectilesToRemove.push(projectile.id)
         
         if (projectile.isFrozen) {
-          hitZombie.speed = ZOMBIE_CONFIG[hitZombie.type as ZombieType].speed * 0.5
-          setTimeout(() => {
-            hitZombie.speed = ZOMBIE_CONFIG[hitZombie.type as ZombieType].speed
-          }, 3000)
+          hitZombie.isSlowed = true
+          hitZombie.slowEndTime = currentTime + slowDuration
+          hitZombie.speed = hitZombie.baseSpeed * 0.5
         }
       }
     })
@@ -735,16 +750,18 @@ class GameEngine {
   }
   
   public useSkill(skillType: SkillType): void {
+    const currentTime = performance.now()
+    const freezeDuration = 10000
+    
     switch (skillType) {
       case 'fertilizer':
         this.store.addSun(200)
         break
       case 'freeze':
         this.store.zombies.forEach((zombie: Zombie) => {
+          zombie.isSlowed = true
+          zombie.slowEndTime = currentTime + freezeDuration
           zombie.speed = 0
-          setTimeout(() => {
-            zombie.speed = ZOMBIE_CONFIG[zombie.type as ZombieType].speed
-          }, 10000)
         })
         break
     }

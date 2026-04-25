@@ -23,6 +23,7 @@ export interface Plant {
   health: number
   maxHealth: number
   lastActionTime: number
+  isExploding?: boolean
 }
 
 export interface Zombie {
@@ -33,8 +34,11 @@ export interface Zombie {
   health: number
   maxHealth: number
   speed: number
+  baseSpeed: number
   isEating: boolean
   targetPlant: Plant | null
+  isSlowed?: boolean
+  slowEndTime?: number
 }
 
 export interface Projectile {
